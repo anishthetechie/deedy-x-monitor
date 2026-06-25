@@ -1,0 +1,11 @@
+accounts:
+  - handle: deedydas
+    display_name: Deedy Das
+    platform: x
+    include_replies: false
+    include_reposts: false
+    include_quotes: true
+    notify_all_original_posts: true
+    classify: true
+    auto_send_email: true
+    email_to: anish.lotake@utexas.edu

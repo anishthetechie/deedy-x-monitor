@@ -1,0 +1,78 @@
+name: Deedy Watcher
+
+# Runs hourly and on manual dispatch.
+on:
+  schedule:
+    - cron: "0 * * * *" # top of every hour (UTC)
+  workflow_dispatch: {}
+
+# Never let two runs mutate the cached SQLite state at the same time.
+concurrency:
+  group: deedy-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # --- Secrets (configure under Settings -> Secrets and variables -> Actions) ---
+      X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
+      # Real email stays OFF until you approve first activation by adding this
+      # secret/variable as "true". If unset, alerts print to the run log instead.
+      DEEDY_EMAIL_ACTIVATED: ${{ secrets.DEEDY_EMAIL_ACTIVATED }}
+      # --- App config ---
+      NOTIFICATION_MODE: email
+      # Relative path inside the workspace; cached between runs (see below).
+      DATABASE_URL: sqlite:///data/deedy_monitor.sqlite3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Restore the most recent SQLite state (dedupe + policy baseline + audit).
+      # NOTE: GitHub Actions caches are best-effort and eventually consistent;
+      # see the README "SQLite persistence in GitHub Actions" section for the
+      # limitations and the recommended VPS / hosted-DB alternative.
+      - name: Restore SQLite state
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: deedy-sqlite-${{ github.run_id }}
+          restore-keys: |
+            deedy-sqlite-
+
+      - name: Run one monitoring cycle
+        run: |
+          mkdir -p data
+          python -m deedy_monitor check --once
+
+      - name: Show latest audit record
+        if: always()
+        run: python -m deedy_monitor audit latest
+
+      # Save a NEW cache entry each run (cache keys are immutable). The restore
+      # step above picks up the newest via the "deedy-sqlite-" prefix.
+      - name: Save SQLite state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: deedy-sqlite-${{ github.run_id }}-${{ github.run_attempt }}

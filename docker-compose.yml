@@ -1,0 +1,23 @@
+# Deedy Watcher — run one check, persisting SQLite state to ./data.
+#
+# Usage:
+#   cp .env.example .env   # fill in X_BEARER_TOKEN + SMTP_* (+ DEEDY_EMAIL_ACTIVATED=true once approved)
+#   docker compose run --rm deedy-monitor                 # one live check
+#   docker compose run --rm deedy-monitor check --dry-run # safe preview
+#   docker compose run --rm deedy-monitor audit latest    # inspect the last run
+#
+# This service is a one-shot job (it runs a single cycle and exits). Schedule it
+# with the host cron, a systemd timer, or the provided GitHub Actions workflow.
+services:
+  deedy-monitor:
+    build: .
+    image: deedy-monitor:latest
+    env_file:
+      - .env
+    environment:
+      # Override so state lands on the mounted volume (absolute path: 4 slashes).
+      DATABASE_URL: sqlite:////data/deedy_monitor.sqlite3
+    volumes:
+      # Persist dedupe state, the policy baseline, and audit history across runs.
+      - ./data:/data
+    restart: "no"

@@ -1,0 +1,45 @@
+[project]
+name = "deedy-monitor"
+version = "0.1.0"
+description = "Deedy Watcher: compliant X/Twitter post monitor that emails Anish when @deedydas posts."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "typer>=0.12",
+    "python-dotenv>=1.0",
+    "PyYAML>=6.0",
+    "tenacity>=8.2",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+deedy-monitor = "deedy_monitor.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["deedy_monitor*"]
+
+[tool.setuptools.package-data]
+deedy_monitor = ["fixtures/*.json"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
